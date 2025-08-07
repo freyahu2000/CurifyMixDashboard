@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Curify Admin Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 p-6">
+  <h1 class="text-3xl font-bold mb-6 text-center">Curify Admin Dashboard</h1>
+
+  <!-- Tabs -->
+  <div class="flex justify-center space-x-4 mb-6">
+    <button onclick="showTab('business')" class="tab-btn bg-blue-500 text-white px-4 py-2 rounded">Business Metrics</button>
+    <button onclick="showTab('project')" class="tab-btn bg-gray-200 text-gray-800 px-4 py-2 rounded">Project History</button>
+  </div>
+
+  <!-- Business Metrics Tab -->
+  <div id="business" class="tab-content">
+    <div id="cards" class="flex flex-wrap justify-center gap-4 mb-8"></div>
+
+    <div id="charts" class="flex flex-wrap justify-center gap-12">
+      <canvas id="userBucketChart" class="bg-white rounded-xl p-4 shadow w-80 h-80"></canvas>
+      <canvas id="revenueChart" class="bg-white rounded-xl p-4 shadow w-80 h-80"></canvas>
+    </div>
+  </div>
+
+  <!-- Project History Tab -->
+  <div id="project" class="tab-content hidden">
+    <h2 class="text-xl font-semibold mb-4">Project History</h2>
+    <!-- Paste your original Project dashboard HTML here -->
+    <p>待粘贴你的 Project History 内容</p>
+  </div>
+
+  <!-- Tab switching logic -->
+  <script>
+    function showTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(div => div.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-blue-500', 'text-white');
+        btn.classList.add('bg-gray-200', 'text-gray-800');
+      });
+      event.target.classList.add('bg-blue-500', 'text-white');
+      event.target.classList.remove('bg-gray-200', 'text-gray-800');
+    }
+  </script>
+
+  <!-- Chart Rendering -->
+  <script>
+    async function fetchMetrics() {
+      try {
+        const response = await fetch('/admin/metrics/business');
+        if (!response.ok) throw new Error('Network response was not ok');
+        return await response.json();
+      } catch (error) {
+        alert('Failed to load metrics: ' + error.message);
+        return null;
+      }
+    }
+
+    function renderCards(data) {
+      const container = document.getElementById('cards');
+      container.innerHTML = '';
+
+      const cardsData = [
+        { label: 'Daily Active Users', value: data.daily_active_users },
+        { label: 'Weekly Active Users', value: data.weekly_active_users },
+        { label: 'New Registrations Today', value: data.new_registrations_today },
+        { label: 'Daily Revenue ($)', value: data.daily_revenue.toFixed(2) },
+        { label: 'Monthly Revenue ($)', value: data.monthly_revenue.toFixed(2) },
+        { label: 'Paying Users', value: data.paying_user_count },
+      ];
+
+      for (const card of cardsData) {
+        const div = document.createElement('div');
+        div.className = 'bg-white shadow-md rounded-xl p-4 w-44 text-center';
+        div.innerHTML = `<h3 class="text-sm text-gray-600 mb-1">${card.label}</h3><p class="text-xl font-bold text-blue-600">${card.value}</p>`;
+        container.appendChild(div);
+      }
+    }
+
+    function renderCharts(data) {
+      const userBucketCtx = document.getElementById('userBucketChart').getContext('2d');
+      new Chart(userBucketCtx, {
+        type: 'pie',
+        data: {
+          labels: Object.keys(data.user_bucket_distribution),
+          datasets: [{
+            data: Object.values(data.user_bucket_distribution),
+            backgroundColor: ['#4e79a7', '#f28e2b'],
+          }]
+        },
+        options: {
+          plugins: {
+            legend: { position: 'bottom' }
+          }
+        }
+      });
+
+      const revenueCtx = document.getElementById('revenueChart').getContext('2d');
+      new Chart(revenueCtx, {
+        type: 'bar',
+        data: {
+          labels: Object.keys(data.revenue_per_day),
+          datasets: [{
+            label: 'Revenue ($)',
+            data: Object.values(data.revenue_per_day),
+            backgroundColor: '#59A14F',
+          }]
+        },
+        options: {
+          scales: {
+            x: { ticks: { color: '#4B5563' } },
+            y: {
+              beginAtZero: true,
+              ticks: { color: '#4B5563' }
+            }
+          },
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+    }
+
+    // Load business metrics when Business tab is opened or on page load
+    document.addEventListener('DOMContentLoaded', async () => {
+      const metrics = await fetchMetrics();
+      if (metrics) {
+        renderCards(metrics);
+        renderCharts(metrics);
+      }
+    });
+  </script>
+</body>
+</html>
